@@ -3,6 +3,9 @@
   lib,
   pkgs,
   llm-agents,
+  # nixos-unstable 是 flake specialArgs 里传进来的输入；函数参数不写就用不到，
+  # `...` 只是「允许有别的参数」，不会把名字绑成变量。
+  nixos-unstable,
   ...
 }: {
   # ── allowUnfree 谓词: 只为 claude-code 开洞 (2026-10-26) ──────────────
@@ -85,10 +88,16 @@
       # 声明在 modules/system/homebrew.nix 的 brews。见 AGENTS.md 规则 4 例外。
       (imagemagick.override {ghostscriptSupport = true;}) # image toolkit (magick/convert); from brew imagemagick-full 2026-09-03; ghostscript = PDF delegate parity
       # omniwm removed 2026-09-01 (unused)
-      (emacs.override {
+      # Emacs 31 (2026-11-26 从 emacs30 升上来, 用户要求去掉 Emacs 30 兼容层):
+      # 本仓库钉的 nixos-26.05 只有 emacs30, 所以从 nixos-unstable 输入取
+      # emacs31(31.1), 和 atuin/codex 那几个一样走 unstable 输入;
+      # macOS 侧 GUI 仍由 nix-darwin 链到 /Applications/Nix Apps/Emacs.app。
+      # ⚠️ init.el 里为 Emacs 30 写的兜底(frame-initial-p 兼容、
+      # replace-region-contents 传 lambda)随后已删, Emacs 30 不再保证可用。
+      ((nixos-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.emacs31).override {
         withXwidgets = true;
         withXinput2 = true;
-      }) # Emacs 30 + xwidget-webkit (内嵌浏览器, 跑 CSS/JS); GUI at /Applications/Nix Apps/Emacs.app
+      }) # Emacs 31.1 + xwidget-webkit (内嵌浏览器, 跑 CSS/JS); GUI at /Applications/Nix Apps/Emacs.app
       fd
       nmap
       alejandra
