@@ -115,6 +115,14 @@
       # ── Migrated from Homebrew ────────────────────────────────────────
       antidote # zsh plugin manager (replaces /opt/homebrew/opt/antidote)
       cmake
+      # clang-format / clang-tidy / clangd (LLVM 21, 2026-11-26 加, 按用户要求
+      # 从 ~/.nix-profile 迁到系统 profile): Emacs 的 C-c F(格式化) 和 eglot/
+      # clangd(补全) 都用它。此前 ~/.nix-profile 装过一份, 已 `nix profile
+      # remove`。
+      # ⚠️ 它会遮住 /usr/bin/clangd(Apple 版, 只随 CLT 存在但不在 PATH)。
+      # 已验证 nix clangd 能正确吃 Xcode SDK(`clangd --check` 里 isysroot
+      # 指到 Xcode-beta 的 MacOSX.sdk), eglot 连接与补全正常, 不丢系统头文件。
+      clang-tools
       delta # git-delta
       jq
       lazygit
