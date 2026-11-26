@@ -132,6 +132,10 @@
       # 已验证 nix clangd 能正确吃 Xcode SDK(`clangd --check` 里 isysroot
       # 指到 Xcode-beta 的 MacOSX.sdk), eglot 连接与补全正常, 不丢系统头文件。
       clang-tools
+      # pyright (2026-11-26): Emacs 里 Python 的 LSP（eglot + pyright-langserver）。
+      # 之前 python 只有语法高亮、没有补全/诊断。Node 版、自带类型库，
+      # 不需要另外装 python 侧的 LSP 包；Python 解释器用 Homebrew 的 3.14。
+      pyright
       delta # git-delta
       jq
       lazygit
