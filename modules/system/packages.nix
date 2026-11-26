@@ -7,7 +7,13 @@
   # `...` 只是「允许有别的参数」，不会把名字绑成变量。
   nixos-unstable,
   ...
-}: {
+}: let
+  # 本仓库钉的 nixos-26.05 只有 emacs30；emacs31 从 nixos-unstable 取。
+  # 抽成 let：下面既要 emacs31 本体（override），也要它的包集
+  # （emacs31.pkgs.treesit-grammars）。
+  system = pkgs.stdenv.hostPlatform.system;
+  emacs31 = nixos-unstable.legacyPackages.${system}.emacs31;
+in {
   # ── allowUnfree 谓词: 只为 claude-code 开洞 (2026-10-26) ──────────────
   # 在此之前本机**没有**开过 unfree: claude-code 一直从 llm-agents 的
   # 包集合取 (它的 nixpkgs 已预评过 allowUnfree, 跨 flake 的包进了我们的
@@ -94,7 +100,7 @@
       # macOS 侧 GUI 仍由 nix-darwin 链到 /Applications/Nix Apps/Emacs.app。
       # ⚠️ init.el 里为 Emacs 30 写的兜底(frame-initial-p 兼容、
       # replace-region-contents 传 lambda)随后已删, Emacs 30 不再保证可用。
-      ((nixos-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.emacs31).override {
+      (emacs31.override {
         withXwidgets = true;
         withXinput2 = true;
       }) # Emacs 31.1 + xwidget-webkit (内嵌浏览器, 跑 CSS/JS); GUI at /Applications/Nix Apps/Emacs.app
@@ -136,6 +142,12 @@
       # 之前 python 只有语法高亮、没有补全/诊断。Node 版、自带类型库，
       # 不需要另外装 python 侧的 LSP 包；Python 解释器用 Homebrew 的 3.14。
       pyright
+      # tree-sitter grammars (2026-11-26)：Emacs 的 c-ts-mode / python-ts-mode
+      # 需要对应的 .dylib。装进系统 profile 的 lib/，Emacs 通过
+      # treesit-extra-load-path 找到（见 emacs-config/lisp/platform-macos.el）。
+      # 只挑用得到的语言，with-all-grammars 会把上百个都拉下来。
+      (emacs31.pkgs.treesit-grammars.with-grammars
+        (p: [p.tree-sitter-c p.tree-sitter-cpp p.tree-sitter-python]))
       delta # git-delta
       jq
       lazygit
