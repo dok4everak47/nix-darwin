@@ -28,34 +28,9 @@
       });
     })
 
-    # ── opencode: skip broken runtime checks + adhoc re-sign ───────────
-    # opencode (bun build artifact) fails signature verification on
-    # macOS 27 — adhoc signature produced by bun 1.3.13 is invalid
-    # (codesign --verify: "code or signature have been modified"), the
-    # binary is SIGKILL'd at launch ("Killed: 9").
-    # Fix: skip all build-time steps that execute the binary (smoke test /
-    # version check / completion), then adhoc re-sign in fixup.
-    # Verified output:
-    # /nix/store/g5rkdxik56x2p8fg3g5flw31dmi72z0k-opencode-1.15.10
-    (final: prev: {
-      opencode = prev.opencode.overrideAttrs (old: {
-        dontStrip = true;
-        postPatch =
-          (old.postPatch or "")
-          + ''
-            substituteInPlace packages/opencode/script/build.ts \
-              --replace-fail "if (item.os === process.platform" \
-                            "if (false && item.os === process.platform"
-          '';
-        doInstallCheck = false;
-        postInstall = "";
-        postFixup =
-          (old.postFixup or "")
-          + ''
-            /usr/bin/codesign --force --sign - "$out/bin/.opencode-wrapped"
-          '';
-      });
-    })
+    # NOTE: opencode 的 codesign 修复已经并进下面的 nixos-unstable 覆盖
+    # （之前这里单独一块 overrideAttrs，被后面整包替换的 overlay 覆盖 →
+    # 修复完全失效，2026-12-04 体检发现）。不要再在这里重复定义 opencode。
 
     # ── atuin: unstable 18.17.1 + search-hyphen patch ──────────────────
     # atuin 18.17+ search bug (#3908): `allow_hyphen_values` on the
@@ -328,9 +303,28 @@
       nitter = nixos-unstable.legacyPackages.${prev.stdenv.hostPlatform.system}.nitter;
     })
 
-    # Opencode: Unstable version
+    # ── opencode: nixos-unstable 版本 + macOS 27 adhoc 重签 ────────────
+    # 26.05 的 opencode 太旧，统一跟 nixos-unstable。
+    # opencode 是 bun 单文件产物：签名一旦被 strip/fixup 破坏，macOS 27 在
+    # launch 时直接 SIGKILL（"Killed: 9"）。故在 fixup 之后强制 adhoc 重签，
+    # 新旧两种布局（bin/opencode、bin/.opencode-wrapped）都覆盖。
+    # 2026-12-04 体检：原先另有一块 `prev.opencode.overrideAttrs`，被这里整包
+    # 替换后彻底失效（死代码），已合并进来；不要再单独定义 opencode。
     (final: prev: {
-      opencode = nixos-unstable.legacyPackages.${prev.stdenv.hostPlatform.system}.opencode;
+      opencode =
+        (nixos-unstable.legacyPackages.${prev.stdenv.hostPlatform.system}.opencode).overrideAttrs
+        (old: {
+          dontStrip = true;
+          # build-time smoke test 会执行二进制，签名未修好时必然失败。
+          doInstallCheck = false;
+          postFixup =
+            (old.postFixup or "")
+            + ''
+              for f in "$out/bin/opencode" "$out/bin/.opencode-wrapped"; do
+                if [ -e "$f" ]; then /usr/bin/codesign --force --sign - "$f"; fi
+              done
+            '';
+        });
     })
 
     # ── superfile: nixos-unstable 1.6.0 (2026-11-13) ───────────────────
